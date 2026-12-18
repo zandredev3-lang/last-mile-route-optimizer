@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Last-Mile Company Operations Console</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%2310b981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' fill='white' font-family='Arial,sans-serif' font-weight='800' font-size='28'%3ELM%3C/text%3E%3C/svg%3E"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">LM</span>
+      <div>
+        <h1>Company Operations &amp; Dispatch Console</h1>
+        <p class="subtitle">Full-Route Visibility: Optimization, QR Handoff, Outcomes &amp; Customer Reviews</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <label class="control-label" for="route-select">Route Manifest</label>
+      <select id="route-select" aria-label="Select route manifest"></select>
+      <button id="btn-optimize" class="btn btn-secondary" type="button">Optimize</button>
+      <button id="btn-dispatch" class="btn btn-primary" type="button">Dispatch</button>
+      <button id="btn-delay" class="btn btn-warn" type="button">+10m Delay</button>
+      <button id="btn-refresh" class="btn btn-ghost" type="button">Refresh</button>
+      <a class="btn btn-secondary" href="/track" target="_blank" rel="noopener">Customer Portal &rarr;</a>
+    </div>
+  </header>
+
+  <section class="kpi-strip" aria-label="Route optimization metrics">
+    <div class="kpi-card">
+      <span class="kpi-label">Route Status &amp; Delay</span>
+      <strong id="kpi-status" class="kpi-value">—</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Route Distance (Before &rarr; After)</span>
+      <strong id="kpi-distance" class="kpi-value">—</strong>
+    </div>
+    <div class="kpi-card kpi-highlight">
+      <span class="kpi-label">Savings (Distance / Time)</span>
+      <strong id="kpi-savings" class="kpi-value">—</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Outcomes (Succeeded / Failed / Left)</span>
+      <strong id="kpi-outcomes" class="kpi-value">—</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Customer Reviews &amp; Alerts</span>
+      <strong id="kpi-reviews" class="kpi-value">—</strong>
+    </div>
+  </section>
+
+  <div id="toast-banner" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <main class="workspace">
+    <section class="map-panel" aria-label="Optimized route map">
+      <div id="map"></div>
+      <div class="map-legend">
+        <span><i class="dot dot-depot"></i>Depot</span>
+        <span><i class="dot dot-next"></i>Next Stop</span>
+        <span><i class="dot dot-pending"></i>Out / Planned</span>
+        <span><i class="dot dot-delivered"></i>Delivered</span>
+        <span><i class="dot dot-failed"></i>Failed Attempt</span>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel" aria-label="Ordered stops manifest">
+        <div class="panel-header">
+          <h2>Full Day Route Manifest</h2>
+          <span id="stop-count-badge" class="pill">0 stops</span>
+        </div>
+        <div id="stops-list" class="stops-list">
+          <p class="empty-state">No route loaded. Seed the database or create a manifest via API.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Delivery outcomes and customer reviews">
+        <div class="panel-header">
+          <h2>Delivery Outcomes &amp; Customer Reviews</h2>
+          <span class="pill pill-public">Company Internal View</span>
+        </div>
+        <div id="outcomes-panel" class="outcomes-list">
+          <p class="empty-state">Completed deliveries, failures, and arrival reviews appear here.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Driver QR Scan Verification Modal -->
+  <div id="qr-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-backdrop" data-close="qr-modal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="qr-modal-title">Driver QR Handoff Verification</h3>
+        <button class="btn btn-ghost btn-xs" type="button" data-close="qr-modal">Close</button>
+      </div>
+      <p id="qr-modal-subtitle" class="modal-subtitle"></p>
+      <div class="qr-preview-box">
+        <img id="qr-modal-img" alt="Package QR Code" class="qr-img" />
+        <div class="qr-preview-meta">
+          <span class="meta-label">Encoded Package QR Payload</span>
+          <code id="qr-modal-code" class="qr-code-text"></code>
+          <div class="qr-sim-buttons">
+            <button id="btn-sim-match-qr" class="btn btn-success btn-xs" type="button">
+              Scan Matching Package QR
+            </button>
+            <button id="btn-sim-wrong-qr" class="btn btn-danger btn-xs" type="button">
+              Simulate Wrong Package QR
+            </button>
+          </div>
+        </div>
+      </div>
+      <form id="qr-verify-form" class="modal-form">
+        <label class="field-label" for="qr-scan-input">Scanned QR Code Payload</label>
+        <input
+          id="qr-scan-input"
+          type="text"
+          placeholder="lm:v1:<parcel_id>:<secret>"
+          required
+        />
+        <label class="field-label" for="qr-note-input">Delivery Note (optional)</label>
+        <input
+          id="qr-note-input"
+          type="text"
+          placeholder="e.g. Handed directly to recipient after QR scan"
+        />
+        <div id="qr-error-box" class="modal-error hidden"></div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-close="qr-modal">Cancel</button>
+          <button class="btn btn-primary" type="submit">Verify QR &amp; Mark Delivered</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

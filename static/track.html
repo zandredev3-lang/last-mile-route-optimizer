@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track Your Parcel — Last-Mile</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%2310b981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='middle' fill='white' font-family='Arial,sans-serif' font-weight='800' font-size='28'%3ELM%3C/text%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">LM</span>
+      <div>
+        <h1>Your Parcel Tracker</h1>
+        <p class="subtitle">Private tracking scoped strictly to your individual package</p>
+      </div>
+    </div>
+
+    <form id="customer-track-form" class="controls">
+      <input
+        id="customer-token-input"
+        type="text"
+        placeholder="Enter your tracking token..."
+        aria-label="Tracking token"
+        required
+      />
+      <button class="btn btn-primary" type="submit">Track Package</button>
+      <a class="btn btn-ghost" href="/">Company Console</a>
+    </form>
+  </header>
+
+  <div id="customer-toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <main class="customer-shell">
+    <section id="customer-content" class="panel">
+      <p class="empty-state">
+        Enter your tracking token above (or open a customer link from the Company Console) to view your live queue position, ETA, package QR code, and ordered items.
+      </p>
+    </section>
+  </main>
+
+  <!-- Post-Delivery Arrival Review & Ordered Items Modal -->
+  <div id="review-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
+    <div class="modal-backdrop" data-close="review-modal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="review-modal-title">Package Delivered — Review Arrival &amp; Order Items</h3>
+        <button class="btn btn-ghost btn-xs" type="button" data-close="review-modal">Close</button>
+      </div>
+      <p id="review-modal-subtitle" class="modal-subtitle"></p>
+      <form id="review-form" class="modal-form">
+        <div class="checklist-section">
+          <span class="field-label">Verify Every Ordered Item Arrived</span>
+          <div id="review-items-list" class="review-items-list"></div>
+        </div>
+
+        <div class="review-row">
+          <div class="review-col">
+            <label class="field-label" for="review-condition">Package Condition on Arrival</label>
+            <select id="review-condition" required>
+              <option value="INTACT">Intact — No Damage</option>
+              <option value="MINOR_DAMAGE">Minor Box Scuff / Dent</option>
+              <option value="DAMAGED">Damaged Package</option>
+              <option value="TAMPERED">Seal Broken / Tampered</option>
+            </select>
+          </div>
+          <div class="review-col">
+            <label class="field-label" for="review-stars">Overall Delivery Rating</label>
+            <select id="review-stars" required>
+              <option value="5">5 / 5 — Excellent</option>
+              <option value="4">4 / 5 — Good</option>
+              <option value="3">3 / 5 — Fair</option>
+              <option value="2">2 / 5 — Poor</option>
+              <option value="1">1 / 5 — Unacceptable</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label" for="review-comment">Comments (optional)</label>
+        <textarea
+          id="review-comment"
+          rows="3"
+          placeholder="Box condition or any missing item notes..."
+        ></textarea>
+
+        <div id="review-error-box" class="modal-error hidden"></div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-close="review-modal">Later</button>
+          <button class="btn btn-primary" type="submit">Submit Review</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/track.js"></script>
+</body>
+</html>

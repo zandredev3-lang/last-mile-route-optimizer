@@ -95,11 +95,23 @@ def test_health_endpoint(client: TestClient) -> None:
 def test_static_ui_served(client: TestClient) -> None:
     root_resp = client.get("/")
     assert root_resp.status_code == 200
-    assert "Last-Mile Route" in root_resp.text
+    assert "Company Operations" in root_resp.text
 
     js_resp = client.get("/static/app.js")
     assert js_resp.status_code == 200
     assert "L.map" in js_resp.text
+
+    track_page = client.get("/track")
+    assert track_page.status_code == 200
+    assert "Your Parcel Tracker" in track_page.text
+
+    track_token_page = client.get("/track/sample-token-123")
+    assert track_token_page.status_code == 200
+    assert "Your Parcel Tracker" in track_token_page.text
+
+    track_js = client.get("/static/track.js")
+    assert track_js.status_code == 200
+    assert "renderCustomerView" in track_js.text
 
     favicon_resp = client.get("/favicon.ico")
     assert favicon_resp.status_code == 200
@@ -369,3 +381,48 @@ def test_qr_handoff_privacy_queue_and_post_delivery_review(client: TestClient) -
     )
     assert dup_review.status_code == 409
     assert dup_review.json()["error_code"] == "REVIEW_NOT_ALLOWED"
+
+    # Deliver stop 2 via QR and submit a review flagging a missing/damaged issue
+    qr2_deliver = client.post(
+        f"/api/v1/parcels/{stop2['id']}/verify-qr",
+        json={"qr_payload": qr2["qr_payload"], "actor": "driver"},
+    )
+    assert qr2_deliver.status_code == 200
+    stop2_items = client.get(f"/api/v1/track/{stop2['tracking_token']}").json()["items"]
+    assert client.post(
+        f"/api/v1/track/{stop2['tracking_token']}/review",
+        json={
+            "condition_rating": "MINOR_DAMAGE",
+            "star_rating": 3,
+            "item_checks": [
+                {"item_id": stop2_items[0]["id"], "verified_present": False}
+            ],
+            "comment": "Corner dented and item missing",
+        },
+    ).status_code == 201
+
+    # Fail stop 3 -> Company telemetry sees everything (succeeded, failed, and all reviews)
+    assert (
+        client.post(
+            f"/api/v1/parcels/{stop3['id']}/transition",
+            json={
+                "target_status": "FAILED_ATTEMPT",
+                "actor": "driver",
+                "failure_reason": "No answer at gate",
+            },
+        ).status_code
+        == 200
+    )
+
+    company_telem = client.get(f"/api/v1/routes/{route_id}/telemetry").json()
+    assert company_telem["completed_stops"] == 2
+    assert company_telem["failed_stops"] == 1
+    assert company_telem["remaining_stops"] == 1
+    assert company_telem["reviewed_count"] == 2
+    assert company_telem["flagged_issue_count"] == 1
+
+    by_id = {p["id"]: p for p in company_telem["ordered_parcels"]}
+    assert by_id[stop1["id"]]["review"]["condition_rating"] == "INTACT"
+    assert by_id[stop2["id"]]["review"]["all_items_present"] is False
+    assert by_id[stop2["id"]]["review"]["comment"] == "Corner dented and item missing"
+    assert by_id[stop3["id"]]["failure_reason"] == "No answer at gate"
